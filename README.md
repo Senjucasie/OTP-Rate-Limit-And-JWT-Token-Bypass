@@ -36,7 +36,7 @@ Port 1337 served a login page. I didn't have any credentials yet, so before tryi
 
 > Dev Note: Directory naming convention must be hmr_DIRECTORY_NAME
 
-[Dev comment found in page source](screenshot/02-dev-comment.png)
+![Dev comment found in page source](screenshot/02-dev-comment.png)
 
 That's basically a hint telling you how the app's directories are named, so I used it to build a gobuster scan instead of fuzzing blind:
 
@@ -71,7 +71,7 @@ I opened Burp Suite and intercepted the OTP submission request to look at the re
 
 I noticed the rate limiter looked like it was tracking requests by source IP, so I tried changing the `X-Forwarded-For` header on each request to see if the server trusted that header for identifying the client. It did — spoofing a different `X-Forwarded-For` value per request reset the limiter each time, which meant I could brute force the OTP without ever actually hitting the 7-attempt cap.
 
-My first version of [`OTPExploit.py`](./OTPExploit.py) was single-threaded and could only get through about 1,600–1,800 requests in a 180-second window, since it waited for each response before sending the next request. That's too slow to realistically cover 10,000 codes, so I rebuilt it with a thread pool (`concurrent.futures.ThreadPoolExecutor`, 10 workers), so multiple OTP guesses could be in flight at once, each with its own spoofed `X-Forwarded-For` value. After switching to threads and reusing the same session, it could send around 10,000 requests in 60–80 seconds.
+My first version of [`OTPExploit.py`](scripts/OTPExploit.py) was single-threaded and could only get through about 1,600–1,800 requests in a 180-second window, since it waited for each response before sending the next request. That's too slow to realistically cover 10,000 codes, so I rebuilt it with a thread pool (`concurrent.futures.ThreadPoolExecutor`, 10 workers), so multiple OTP guesses could be in flight at once, each with its own spoofed `X-Forwarded-For` value. After switching to threads and reusing the same session, it could send around 10,000 requests in 60–80 seconds.
 
 That got me the OTP, and from there I reset the password, logged in, and got the flag for that stage.
 
