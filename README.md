@@ -4,7 +4,7 @@
 **Objective:** Footprint a web app, abuse a password-reset OTP flow to take over an account, then abuse the app's JWT verification to escalate to admin and read the flag.
 **Outcome:** Completed. Got the account flag after the OTP brute force, then forged an admin JWT using a key file found on the box and read `/home/ubuntu/flag.txt`.
 
-**Scripts:** [`OTPExploit.py`](./OTPExploit.py) — the threaded OTP brute-force script referenced below.
+**Scripts:** [`OTPExploit.py`](scripts/OTPExploit.py) — the threaded OTP brute-force script referenced below.
 
 ---
 
@@ -12,7 +12,7 @@
 
 I started by scanning the target IP (10.48.187.199 at the time). First I just tried hitting the IP directly in the browser, but that threw an error:
 
-<!-- ![Browser error on initial visit](screenshot/01-browser-error.png) -->
+ ![Browser error on initial visit](screenshot/01-browser-error.png) 
 
 So I ran a full port scan instead:
 
@@ -36,7 +36,7 @@ Port 1337 served a login page. I didn't have any credentials yet, so before tryi
 
 > Dev Note: Directory naming convention must be hmr_DIRECTORY_NAME
 
-<!-- ![Dev comment found in page source](screenshot/02-dev-comment.png) -->
+[Dev comment found in page source](screenshot/02-dev-comment.png)
 
 That's basically a hint telling you how the app's directories are named, so I used it to build a gobuster scan instead of fuzzing blind:
 
@@ -61,7 +61,7 @@ This found four directories:
 
 With a valid email, I went to the "forgot password" option and submitted `tester@hammer.thm`. The app confirmed the account exists and asked for a 4-digit OTP code to reset the password.
 
-<!-- ![Forgot password / OTP prompt](screenshot/03-otp-prompt.png) -->
+![Forgot password / OTP prompt](screenshot/03-otp-prompt.png)
 
 Four digits means only 10,000 possible codes, which is small enough to brute force if nothing stops you. So the real question was whether there was a rate limiter, and if so, how it worked.
 
@@ -79,11 +79,11 @@ That got me the OTP, and from there I reset the password, logged in, and got the
 
 After logging in, the app had a text box that looked like it accepted commands. Running `ls` returned a list of file/location names, but typing other commands directly into the box didn't work.
 
-<!-- ![ls output after login](screenshot/04-ls-output.png) -->
+![ls output after login](screenshot/04-ls-output.png)
 
 Looking at what `ls` had revealed, one of the files was a key file, `188ade1.key`. I intercepted the command request in Burp Suite to see exactly how the app was structuring and sending that request, and worked out it was expecting a signed JWT rather than a raw command — and that the JWT's `kid` (key ID) header told the server which key file to use for verification.
 
-<!-- ![JWT structure in Burp](screenshot/05-jwt-burp.png) -->
+![JWT structure in Burp](screenshot/05-jwt-burp.png)
 
 Since I could set `kid` myself, I pointed it at the location of `188ade1.key` — the same file `ls` had revealed — so the server would verify my forged token against a key I already had the contents of. The app was using HS256, so I took the string inside the key file as the HMAC secret, changed the JWT's user claim to `admin`, and signed it with that key. That worked: as admin I could run commands the normal-user token had been blocking, and from there I ran:
 
